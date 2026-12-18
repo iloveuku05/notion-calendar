@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notion Calendar Widget</title>
+  <style>
+    :root {
+      /* ベージュ × ネイビー配色 */
+      --bg: #F5F0E6;           /* 全体の背景（淡いベージュ） */
+      --surface: #FDFBF7;      /* カード背景（オフホワイト） */
+      --navy: #1E3252;         /* メインカラー（ネイビー） */
+      --navy-soft: #4A5D7B;    /* サブ文字 */
+      --navy-muted: #9BA5B4;   /* 前月・翌月の日付 */
+      --border: #E5DCCB;       /* 枠線 */
+      --holiday: #B84A39;      /* 日曜・祝日の文字色（馴染む落ち着いた赤茶） */
+      --saturday: #2F5C8F;     /* 土曜日の文字色 */
+      --today-bg: #1E3252;     /* 今日の背景 */
+      --today-text: #FFFFFF;   /* 今日の文字 */
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--navy);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .calendar {
+      width: 100%;
+      max-width: 340px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(30, 50, 82, 0.06);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--navy);
+      letter-spacing: 0.03em;
+      cursor: pointer;
+    }
+
+    .nav {
+      display: flex;
+      gap: 6px;
+    }
+
+    .nav button {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--navy);
+      border-radius: 8px;
+      width: 28px;
+      height: 28px;
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .nav button:hover {
+      background: #E8E0D1;
+    }
+
+    .nav .today-btn {
+      width: auto;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .weekdays,
+    .days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      gap: 4px;
+    }
+
+    .weekdays {
+      margin-bottom: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--navy-soft);
+    }
+
+    .weekdays div:first-child {
+      color: var(--holiday);
+    }
+
+    .weekdays div:last-child {
+      color: var(--saturday);
+    }
+
+    .day {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 50%;
+      position: relative;
+      color: var(--navy);
+      user-select: none;
+    }
+
+    .day.other-month {
+      color: var(--navy-muted);
+      opacity: 0.55;
+    }
+
+    .day.sun,
+    .day.holiday {
+      color: var(--holiday);
+    }
+
+    .day.sat {
+      color: var(--saturday);
+    }
+
+    .day.holiday::after {
+      content: "";
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background-color: var(--holiday);
+      position: absolute;
+      bottom: 4px;
+    }
+
+    .day.today {
+      background-color: var(--today-bg);
+      color: var(--today-text) !important;
+      font-weight: 700;
+    }
+
+    .day.today.holiday::after {
+      background-color: var(--today-text);
+    }
+  </style>
+</head>
+<body>
+  <div class="calendar">
+    <div class="header">
+      <div class="title" id="monthTitle" title="クリックで今月に戻る"></div>
+      <div class="nav">
+        <button id="prevBtn" aria-label="前月">‹</button>
+        <button class="today-btn" id="todayBtn">今日</button>
+        <button id="nextBtn" aria-label="翌月">›</button>
+      </div>
+    </div>
+    <div class="weekdays">
+      <div>日</div>
+      <div>月</div>
+      <div>火</div>
+      <div>水</div>
+      <div>木</div>
+      <div>金</div>
+      <div>土</div>
+    </div>
+    <div class="days" id="daysGrid"></div>
+  </div>
+
+  <script>
+    // 日本の祝日判定（1980〜2099年対応）
+    function getNthMonday(year, month, n) {
+      const firstDay = new Date(year, month - 1, 1).getDay();
+      const firstMonday = 1 + ((8 - firstDay) % 7);
+      return firstMonday + (n - 1) * 7;
+    }
+
+    function getVernalEquinox(year) {
+      return Math.floor(20.8431 + 0.242194 * (year - 1980) - Math.floor((year - 1980) / 4));
+    }
+
+    function getAutumnalEquinox(year) {
+      return Math.floor(23.2488 + 0.242194 * (year - 1980) - Math.floor((year - 1980) / 4));
+    }
+
+    function getHolidays(year) {
+      const map = new Map();
+      const add = (m, d, name) => map.set(`${year}-${m}-${d}`, name);
+
+      // 固定祝日・ハッピーマンデー・ equinox
+      add(1, 1, "元日");
+      add(1, getNthMonday(year, 1, 2), "成人の日");
+      add(2, 11, "建国記念の日");
+      add(2, 23, "天皇誕生日");
+      add(3, getVernalEquinox(year), "春分の日");
+      add(4, 29, "昭和の日");
+      add(5, 3, "憲法記念日");
+      add(5, 4, "みどりの日");
+      add(5, 5, "こどもの日");
+      add(7, getNthMonday(year, 7, 3), "海の日");
+      add(8, 11, "山の日");
+      add(9, getNthMonday(year, 9, 3), "敬老の日");
+      add(9, getAutumnalEquinox(year), "秋分の日");
+      add(10, getNthMonday(year, 10, 2), "スポーツの日");
+      add(11, 3, "文化の日");
+      add(11, 23, "勤労感謝の日");
+
+      // 振替休日（祝日が日曜日の場合、翌月曜以降の最初の平日）
+      const baseEntries = Array.from(map.keys()).map((k) => {
+        const [y, m, d] = k.split("-").map(Number);
+        return new Date(y, m - 1, d);
+      });
+
+      baseEntries.forEach((dt) => {
+        if (dt.getDay() === 0) {
+          const next = new Date(dt);
+          while (true) {
+            next.setDate(next.getDate() + 1);
+            const key = `${next.getFullYear()}-${next.getMonth() + 1}-${next.getDate()}`;
+            if (!map.has(key)) {
+              map.set(key, "振替休日");
+              break;
+            }
+          }
+        }
+      });
+
+      // 国民の休日（祝日に挟まれた平日）
+      for (let m = 1; m <= 12; m++) {
+        const last = new Date(year, m, 0).getDate();
+        for (let d = 2; d < last; d++) {
+          const curKey = `${year}-${m}-${d}`;
+          const prevKey = `${year}-${m}-${d - 1}`;
+          const nextKey = `${year}-${m}-${d + 1}`;
+          if (!map.has(curKey) && map.has(prevKey) && map.has(nextKey)) {
+            const dow = new Date(year, m - 1, d).getDay();
+            if (dow !== 0) map.set(curKey, "国民の休日");
+          }
+        }
+      }
+
+      return map;
+    }
+
+    const today = new Date();
+    let currentYear = today.getFullYear();
+    let currentMonth = today.getMonth(); // 0-11
+
+    const monthTitle = document.getElementById("monthTitle");
+    const daysGrid = document.getElementById("daysGrid");
+
+    function render() {
+      monthTitle.textContent = `${currentYear}年 ${currentMonth + 1}月`;
+      daysGrid.innerHTML = "";
+
+      const holidays = getHolidays(currentYear);
+      const firstDayOfWeek = new Date(currentYear, currentMonth, 1).getDay(); // 0: 日曜始まり
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const prevMonthDays = new Date(currentYear, currentMonth, 0).getDate();
+
+      // 前月の日付埋め
+      for (let i = firstDayOfWeek - 1; i >= 0; i--) {
+        const el = document.createElement("div");
+        el.className = "day other-month";
+        el.textContent = prevMonthDays - i;
+        daysGrid.appendChild(el);
+      }
+
+      // 当月の日付
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(currentYear, currentMonth, d);
+        const dow = dt.getDay();
+        const key = `${currentYear}-${currentMonth + 1}-${d}`;
+        const holidayName = holidays.get(key);
+
+        const el = document.createElement("div");
+        el.className = "day";
+        el.textContent = d;
+
+        if (dow === 0) el.classList.add("sun");
+        if (dow === 6) el.classList.add("sat");
+        if (holidayName) {
+          el.classList.add("holiday");
+          el.title = holidayName;
+        }
+        if (
+          currentYear === today.getFullYear() &&
+          currentMonth === today.getMonth() &&
+          d === today.getDate()
+        ) {
+          el.classList.add("today");
+        }
+
+        daysGrid.appendChild(el);
+      }
+
+      // 翌月の日付埋め（6行または5行の末尾まで）
+      const totalCells = firstDayOfWeek + daysInMonth;
+      const remaining = (7 - (totalCells % 7)) % 7;
+      for (let d = 1; d <= remaining; d++) {
+        const el = document.createElement("div");
+        el.className = "day other-month";
+        el.textContent = d;
+        daysGrid.appendChild(el);
+      }
+    }
+
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      currentMonth--;
+      if (currentMonth < 0) {
+        currentMonth = 11;
+        currentYear--;
+      }
+      render();
+    });
+
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      currentMonth++;
+      if (currentMonth > 11) {
+        currentMonth = 0;
+        currentYear++;
+      }
+      render();
+    });
+
+    const goToday = () => {
+      currentYear = today.getFullYear();
+      currentMonth = today.getMonth();
+      render();
+    };
+
+    document.getElementById("todayBtn").addEventListener("click", goToday);
+    monthTitle.addEventListener("click", goToday);
+
+    render();
+  </script>
+</body>
+</html>
