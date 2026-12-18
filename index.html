@@ -6,15 +6,52 @@
   <title>Notion Calendar Widget</title>
   <style>
     :root {
-      /* ベージュ × ネイビー配色 */
-      --bg: #F5F0E6;           /* 全体の背景（淡いベージュ） */
-      --navy: #1E3252;         /* メインカラー（ネイビー） */
-      --navy-soft: #4A5D7B;    /* サブ文字 */
-      --navy-muted: #9BA5B4;   /* 前月・翌月の日付 */
-      --holiday: #B84A39;      /* 日曜・祝日の文字色 */
-      --saturday: #2F5C8F;     /* 土曜日の文字色 */
-      --today-bg: #1E3252;     /* 今日の背景 */
-      --today-text: #FFFFFF;   /* 今日の文字 */
+      /* デフォルト：ライトモード（ベージュ × ネイビー） */
+      --bg: transparent;
+      --navy: #1E3252;
+      --navy-soft: #4A5D7B;
+      --navy-muted: #9BA5B4;
+      --holiday: #B84A39;
+      --saturday: #2F5C8F;
+      --today-bg: #1E3252;
+      --today-text: #FFFFFF;
+    }
+
+    /* OS/ブラウザがダークモードの場合 */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: transparent;
+        --navy: #EFE8DC;         /* 明るいベージュ系文字 */
+        --navy-soft: #C7B9A5;    /* 曜日 */
+        --navy-muted: #7C776F;   /* 前月・翌月 */
+        --holiday: #E07A67;      /* 日曜・祝日 */
+        --saturday: #7EA6D6;     /* 土曜 */
+        --today-bg: #D99B78;     /* 今日（テラコッタ系アクセント） */
+        --today-text: #191919;   /* 今日の文字 */
+      }
+    }
+
+    /* URLパラメータ ?theme=light / ?theme=dark で強制上書き */
+    html[data-theme="light"] {
+      --bg: transparent;
+      --navy: #1E3252;
+      --navy-soft: #4A5D7B;
+      --navy-muted: #9BA5B4;
+      --holiday: #B84A39;
+      --saturday: #2F5C8F;
+      --today-bg: #1E3252;
+      --today-text: #FFFFFF;
+    }
+
+    html[data-theme="dark"] {
+      --bg: transparent;
+      --navy: #EFE8DC;
+      --navy-soft: #C7B9A5;
+      --navy-muted: #7C776F;
+      --holiday: #E07A67;
+      --saturday: #7EA6D6;
+      --today-bg: #D99B78;
+      --today-text: #191919;
     }
 
     * {
@@ -26,7 +63,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: var(--bg);
+      background: var(--bg);
       color: var(--navy);
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
       display: flex;
@@ -71,18 +108,12 @@
       color: var(--navy-soft);
     }
 
-    .weekdays div:first-child {
-      color: var(--holiday);
-    }
-
-    .weekdays div:last-child {
-      color: var(--saturday);
-    }
+    .weekdays div:first-child { color: var(--holiday); }
+    .weekdays div:last-child { color: var(--saturday); }
 
     .day {
       aspect-ratio: 1 / 1;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
       font-size: 13px;
@@ -93,19 +124,9 @@
       user-select: none;
     }
 
-    .day.other-month {
-      color: var(--navy-muted);
-      opacity: 0.55;
-    }
-
-    .day.sun,
-    .day.holiday {
-      color: var(--holiday);
-    }
-
-    .day.sat {
-      color: var(--saturday);
-    }
+    .day.other-month { color: var(--navy-muted); opacity: 0.55; }
+    .day.sun, .day.holiday { color: var(--holiday); }
+    .day.sat { color: var(--saturday); }
 
     .day.holiday::after {
       content: "";
@@ -134,19 +155,18 @@
       <div class="title" id="monthTitle"></div>
     </div>
     <div class="weekdays">
-      <div>日</div>
-      <div>月</div>
-      <div>火</div>
-      <div>水</div>
-      <div>木</div>
-      <div>金</div>
-      <div>土</div>
+      <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
     </div>
     <div class="days" id="daysGrid"></div>
   </div>
 
   <script>
-    // 日本の祝日判定（1980〜2099年対応）
+    // クエリパラメータ ?theme=dark / ?theme=light の適用
+    const themeParam = new URLSearchParams(window.location.search).get("theme");
+    if (themeParam === "dark" || themeParam === "light") {
+      document.documentElement.setAttribute("data-theme", themeParam);
+    }
+
     function getNthMonday(year, month, n) {
       const firstDay = new Date(year, month - 1, 1).getDay();
       const firstMonday = 1 + ((8 - firstDay) % 7);
@@ -213,14 +233,12 @@
           }
         }
       }
-
       return map;
     }
 
     const today = new Date();
     const currentYear = today.getFullYear();
     const currentMonth = today.getMonth();
-
     const monthTitle = document.getElementById("monthTitle");
     const daysGrid = document.getElementById("daysGrid");
 
@@ -263,7 +281,6 @@
         ) {
           el.classList.add("today");
         }
-
         daysGrid.appendChild(el);
       }
 
