@@ -8,12 +8,10 @@
     :root {
       /* ベージュ × ネイビー配色 */
       --bg: #F5F0E6;           /* 全体の背景（淡いベージュ） */
-      --surface: #FDFBF7;      /* カード背景（オフホワイト） */
       --navy: #1E3252;         /* メインカラー（ネイビー） */
       --navy-soft: #4A5D7B;    /* サブ文字 */
       --navy-muted: #9BA5B4;   /* 前月・翌月の日付 */
-      --border: #E5DCCB;       /* 枠線 */
-      --holiday: #B84A39;      /* 日曜・祝日の文字色（馴染む落ち着いた赤茶） */
+      --holiday: #B84A39;      /* 日曜・祝日の文字色 */
       --saturday: #2F5C8F;     /* 土曜日の文字色 */
       --today-bg: #1E3252;     /* 今日の背景 */
       --today-text: #FFFFFF;   /* 今日の文字 */
@@ -34,23 +32,20 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 10px;
+      padding: 12px;
     }
 
     .calendar {
       width: 100%;
       max-width: 340px;
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-      box-shadow: 0 2px 10px rgba(30, 50, 82, 0.06);
+      background: transparent;
+      padding: 4px;
     }
 
     .header {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-start;
       margin-bottom: 14px;
     }
 
@@ -59,36 +54,6 @@
       font-weight: 700;
       color: var(--navy);
       letter-spacing: 0.03em;
-      cursor: pointer;
-    }
-
-    .nav {
-      display: flex;
-      gap: 6px;
-    }
-
-    .nav button {
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--navy);
-      border-radius: 8px;
-      width: 28px;
-      height: 28px;
-      font-size: 15px;
-      line-height: 1;
-      cursor: pointer;
-      transition: background 0.15s ease;
-    }
-
-    .nav button:hover {
-      background: #E8E0D1;
-    }
-
-    .nav .today-btn {
-      width: auto;
-      padding: 0 10px;
-      font-size: 11px;
-      font-weight: 600;
     }
 
     .weekdays,
@@ -166,12 +131,7 @@
 <body>
   <div class="calendar">
     <div class="header">
-      <div class="title" id="monthTitle" title="クリックで今月に戻る"></div>
-      <div class="nav">
-        <button id="prevBtn" aria-label="前月">‹</button>
-        <button class="today-btn" id="todayBtn">今日</button>
-        <button id="nextBtn" aria-label="翌月">›</button>
-      </div>
+      <div class="title" id="monthTitle"></div>
     </div>
     <div class="weekdays">
       <div>日</div>
@@ -205,7 +165,6 @@
       const map = new Map();
       const add = (m, d, name) => map.set(`${year}-${m}-${d}`, name);
 
-      // 固定祝日・ハッピーマンデー・ equinox
       add(1, 1, "元日");
       add(1, getNthMonday(year, 1, 2), "成人の日");
       add(2, 11, "建国記念の日");
@@ -223,7 +182,6 @@
       add(11, 3, "文化の日");
       add(11, 23, "勤労感謝の日");
 
-      // 振替休日（祝日が日曜日の場合、翌月曜以降の最初の平日）
       const baseEntries = Array.from(map.keys()).map((k) => {
         const [y, m, d] = k.split("-").map(Number);
         return new Date(y, m - 1, d);
@@ -243,7 +201,6 @@
         }
       });
 
-      // 国民の休日（祝日に挟まれた平日）
       for (let m = 1; m <= 12; m++) {
         const last = new Date(year, m, 0).getDate();
         for (let d = 2; d < last; d++) {
@@ -261,8 +218,8 @@
     }
 
     const today = new Date();
-    let currentYear = today.getFullYear();
-    let currentMonth = today.getMonth(); // 0-11
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth();
 
     const monthTitle = document.getElementById("monthTitle");
     const daysGrid = document.getElementById("daysGrid");
@@ -272,11 +229,10 @@
       daysGrid.innerHTML = "";
 
       const holidays = getHolidays(currentYear);
-      const firstDayOfWeek = new Date(currentYear, currentMonth, 1).getDay(); // 0: 日曜始まり
+      const firstDayOfWeek = new Date(currentYear, currentMonth, 1).getDay();
       const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
       const prevMonthDays = new Date(currentYear, currentMonth, 0).getDate();
 
-      // 前月の日付埋め
       for (let i = firstDayOfWeek - 1; i >= 0; i--) {
         const el = document.createElement("div");
         el.className = "day other-month";
@@ -284,7 +240,6 @@
         daysGrid.appendChild(el);
       }
 
-      // 当月の日付
       for (let d = 1; d <= daysInMonth; d++) {
         const dt = new Date(currentYear, currentMonth, d);
         const dow = dt.getDay();
@@ -312,7 +267,6 @@
         daysGrid.appendChild(el);
       }
 
-      // 翌月の日付埋め（6行または5行の末尾まで）
       const totalCells = firstDayOfWeek + daysInMonth;
       const remaining = (7 - (totalCells % 7)) % 7;
       for (let d = 1; d <= remaining; d++) {
@@ -322,33 +276,6 @@
         daysGrid.appendChild(el);
       }
     }
-
-    document.getElementById("prevBtn").addEventListener("click", () => {
-      currentMonth--;
-      if (currentMonth < 0) {
-        currentMonth = 11;
-        currentYear--;
-      }
-      render();
-    });
-
-    document.getElementById("nextBtn").addEventListener("click", () => {
-      currentMonth++;
-      if (currentMonth > 11) {
-        currentMonth = 0;
-        currentYear++;
-      }
-      render();
-    });
-
-    const goToday = () => {
-      currentYear = today.getFullYear();
-      currentMonth = today.getMonth();
-      render();
-    };
-
-    document.getElementById("todayBtn").addEventListener("click", goToday);
-    monthTitle.addEventListener("click", goToday);
 
     render();
   </script>
